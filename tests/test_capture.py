@@ -85,19 +85,31 @@ class Diagnostics(unittest.TestCase):
             evidence("private", 1), platform=sys.platform, exit_code=1, job="private-id"
         )
         sent = []
-        moves = SimpleNamespace(
-            ensure_service=lambda **kw: True,
-            has_subscribers=lambda **kw: True,
-            publish_bytes=lambda b, **kw: sent.append(b) or True,
+        signal = SimpleNamespace(wait=lambda t: True)
+        service = SimpleNamespace(cue_interested=signal)
+        moves = SimpleNamespace(ensure_service=lambda **kw: service)
+        cues = SimpleNamespace(
+            publish_cue=lambda **kw: sent.append(kw) or True, flush_cues=lambda t: True
         )
         with patch.dict(
-            sys.modules, {"danceflow_vibeflow": SimpleNamespace(moves=moves)}
+            sys.modules, {"danceflow_vibeflow": SimpleNamespace(moves=moves, cues=cues)}
         ):
             self.assertEqual(notify(r), "submitted")
-            self.assertEqual(json.loads(sent[0]), public(r))
-            moves.has_subscribers = lambda **kw: False
+            self.assertEqual(sent[0]["details"], public(r))
+            signal.wait = lambda t: False
             self.assertEqual(notify(r, 0), "no-subscriber")
-        self.assertNotIn(b"private", sent[0])
+        self.assertNotIn("private", json.dumps(sent))
+
+    def test_new_driver(self):
+        with (
+            patch("shutil.which", return_value="/gpu"),
+            patch.object(Path, "is_file", return_value=True),
+            patch(
+                "subprocess.check_output",
+                side_effect=["Model X, 123, 10, 20\n", "CUDA UMD Version: 13.5"],
+            ),
+        ):
+            self.assertEqual(gpu()["driver_cuda_max"], "13.5")
 
     def test_gpu(self):
         with (

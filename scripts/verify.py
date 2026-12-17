@@ -82,6 +82,34 @@ with tempfile.TemporaryDirectory() as scratch:
     )
     call(python, "-m", "unittest", "discover", "-s", root / "tests", "-v", cwd=work)
     call(python, "-m", "crashmoves.cli", "gpu", cwd=work)
+    call(python, "-m", "crashmoves.cli", "arm", cwd=work)
+    check = dict(
+        os.environ, CRASHMOVES_AUTO="1", CRASHMOVES_HOME=str(work / "automatic")
+    )
+    subprocess.run(
+        [
+            str(python),
+            "-c",
+            "import faulthandler as f; assert f.is_enabled() and f._crashmoves",
+        ],
+        env=check,
+        cwd=work,
+        check=True,
+        timeout=60,
+    )
+    assert len(list((work / "automatic").glob("auto-*/start.json"))) == 1
+    call(python, "-m", "crashmoves.cli", "disarm", cwd=work)
+    subprocess.run(
+        [
+            str(python),
+            "-c",
+            "import faulthandler as f; assert not hasattr(f,'_crashmoves')",
+        ],
+        env=check,
+        cwd=work,
+        check=True,
+        timeout=60,
+    )
 manifest = {
     "version": version,
     "commit": subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip(),

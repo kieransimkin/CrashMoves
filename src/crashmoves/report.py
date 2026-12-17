@@ -8,7 +8,6 @@ import subprocess
 import shutil
 import sys
 import csv
-import time
 from pathlib import Path
 
 
@@ -53,7 +52,7 @@ def gpu():
             dict(name=n, driver=d, used_mib=int(u), total_mib=int(t))
             for n, d, u, t in rows
         ]
-        version = re.search(r"CUDA Version:\s*([\d.]+)", query())
+        version = re.search(r"CUDA(?: UMD)? Version:\s*([\d.]+)", query())
         return dict(
             status="sampled" if devices else "unavailable",
             devices=devices,
@@ -169,24 +168,23 @@ def save(path, record):
 
 def notify(record, timeout=4):
     try:
-        from danceflow_vibeflow import moves
+        from danceflow_vibeflow import moves, cues
 
-        name = "CrashMoves"
-        if not moves.ensure_service(producer=name):
+        service = moves.ensure_service(producer="CrashMoves")
+        if service is None:
             return "unavailable"
-        until = time.monotonic() + timeout
-        while not moves.has_subscribers(producer=name, assets=True):
-            if time.monotonic() >= until:
-                return "no-subscriber"
-            time.sleep(0.1)
-        ok = moves.publish_bytes(
-            json.dumps(public(record)).encode(),
-            name="crash-" + record["fingerprint"] + ".json",
-            producer=name,
-            kind="data",
-            stage="final",
-            media_type="application/json",
+        if not service.cue_interested.wait(timeout):
+            return "no-subscriber"
+        ok = cues.publish_cue(
+            producer="CrashMoves",
+            kind="job.failed",
+            subject=record["fingerprint"],
+            evidence="measurement",
+            summary=f"Python job exited {record['exit_code']} ({record['kind']})",
+            details=public(record),
         )
-        return "submitted" if ok else "declined"
+        if not ok:
+            return "declined"
+        return "submitted" if cues.flush_cues(timeout) else "queued"
     except Exception:
         return "unavailable"

@@ -46,7 +46,7 @@ def supervise(args):
     )
     if args.gpu:
         record["gpu_before"] = gpu()
-    env = dict(os.environ, PYTHON_CRASH_WATCH_DISABLE="1")
+    env = dict(os.environ, PYTHON_CRASH_WATCH_DISABLE="1", CRASHMOVES_AUTO="0")
     child = subprocess.Popen(
         [sys.executable, "-m", "crashmoves.capture", str(directory), *target], env=env
     )
@@ -64,9 +64,11 @@ def supervise(args):
     if args.gpu:
         record["gpu_after"] = gpu()
     path = directory / "trace.txt"
-    with path.open("rb") as f:
-        f.seek(max(0, path.stat().st_size - 4_000_000))
-        text = f.read().decode("utf8", "replace")
+    text = ""
+    if path.is_file():
+        with path.open("rb") as f:
+            f.seek(max(0, path.stat().st_size - 4_000_000))
+            text = f.read().decode("utf8", "replace")
     marker = directory / "capture"
     record["capture"] = marker.read_text() if marker.exists() else "failed"
     record.update(evidence(text, status))
@@ -91,7 +93,16 @@ def main():
     sub.add_parser("gpu", help="inspect local NVIDIA telemetry")
     for name in ("export", "show"):
         sub.add_parser(name).add_argument("report", type=Path)
+    for name in ("arm", "disarm"):
+        sub.add_parser(
+            name, help="configure optional startup capture in this virtual environment"
+        )
     args = p.parse_args()
+    if args.cmd in ("arm", "disarm"):
+        from .automatic import configure
+
+        print(json.dumps(configure(args.cmd)))
+        return 0
     if args.cmd == "run":
         return supervise(args)
     if args.cmd == "groups":
@@ -100,6 +111,13 @@ def main():
             key = json.loads(f.read_text(encoding="utf8"))["fingerprint"]
             if key:
                 counts[key] += 1
+        for path in home().glob("auto-*/trace.txt"):
+            if path.stat().st_size:
+                with path.open("rb") as f:
+                    f.seek(max(0, path.stat().st_size - 4_000_000))
+                    key = evidence(f.read().decode("utf8", "replace"), 0)["fingerprint"]
+                    if key:
+                        counts[key] += 1
         result = dict(counts.most_common())
     elif args.cmd == "gpu":
         result = gpu()
