@@ -1,0 +1,30 @@
+[build-system]
+requires = ["hatchling==1.27.0"]
+build-backend = "hatchling.build"
+
+[project]
+name = "crashmoves"
+version = "0.1.0"
+description = "Local Python and Windows x64 crash reports for DanceFlow jobs"
+requires-python = ">=3.11"
+readme = "README.md"
+license = "MIT"
+authors = [{name="Kieran Simkin"}]
+
+[project.urls]
+Repository = "https://github.com/kieransimkin/CrashMoves"
+Issues = "https://github.com/kieransimkin/CrashMoves/issues"
+
+[project.scripts]
+crashmoves = "crashmoves.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/crashmoves"]
+
+[tool.hatch.build.targets.wheel.hooks.custom]
+
+[tool.hatch.build.targets.sdist]
+include = ["/src", "/native", "/tests", "/scripts", "/hatch_build.py", "/uv.lock", "/docs", "/CHANGELOG.md"]
+
+[dependency-groups]
+dev = ["hatchling==1.27.0","ruff==0.11.12"]

@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 160" role="img" aria-label="The supervisor connects the Python stack and native DLL frames to a private report. Only a summary leaves the report.">
+<rect width="840" height="160" rx="14" fill="#101c31"/>
+<g fill="none" stroke="#69dccc" stroke-width="2"><path d="M160 80H190V42H220M190 80V118H220M395 42H427V118H395M427 80H455M620 80H660"/></g>
+<g fill="#203753"><rect x="20" y="52" width="140" height="56" rx="10"/><rect x="220" y="15" width="175" height="54" rx="10"/><rect x="220" y="91" width="175" height="54" rx="10"/><rect x="455" y="52" width="165" height="56" rx="10"/><rect x="660" y="52" width="160" height="56" rx="10"/></g>
+<g fill="white" text-anchor="middle" font-family="sans-serif" font-size="16"><text x="90" y="86">Python job</text><text x="307" y="48">Python frames</text><text x="307" y="124">DLL frames</text><text x="537" y="86">Private report</text><text x="740" y="86" fill="#69dccc">Issue summary</text></g></svg>

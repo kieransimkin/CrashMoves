@@ -1,0 +1,16 @@
+models/
+.venv/
+__pycache__/
+*.pyc
+*.dll
+*.exp
+*.obj
+*.lib
+dist/
+build/
+.crashmoves/
+*.dmp
+*.pdb
+*.jsonl
+.pytest_cache/
+.ruff_cache/

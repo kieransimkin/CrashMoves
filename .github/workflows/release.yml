@@ -1,0 +1,111 @@
+name: Verify and publish CrashMoves
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-24.04]
+        python: ['3.11', '3.14']
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    env:
+      UV_CACHE_DIR: ${{ github.workspace }}/.crashmoves/uv-cache
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9
+        with:
+          version: '0.12.23'
+          enable-cache: false
+      - run: uv sync --locked --dev --no-install-project --python ${{ matrix.python }}
+      - run: uv run --no-sync ruff check .
+      - name: Verify tag, archives and clean install
+        shell: bash
+        run: |
+          tag="v$(uv run --no-sync python -c "import tomllib;print(tomllib.load(open('pyproject.toml','rb'))['project']['version'])")"
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then tag="$GITHUB_REF_NAME"; fi
+          uv run --no-sync python scripts/verify.py "$tag"
+      - if: matrix.python == '3.14'
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: checked-${{ matrix.os }}
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 14
+  publish:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: verify
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          pattern: checked-*
+          path: checked
+      - name: Verify both build receipts and publish immutable assets
+        run: |
+          mkdir dist
+          python3 - <<'PY'
+          import json,hashlib,pathlib,os,shutil
+          for folder in pathlib.Path('checked').iterdir():
+              report=json.loads((folder/'release-manifest.json').read_text())
+              assert report['commit']==os.environ['GITHUB_SHA']
+              assert 'v'+report['version']==os.environ['GITHUB_REF_NAME']
+              for name,sha in report['files'].items():
+                  assert pathlib.Path(name).name==name
+                  p=folder/name
+                  assert hashlib.sha256(p.read_bytes()).hexdigest()==sha
+                  if name.endswith('.whl') or folder.name=='checked-ubuntu-24.04':
+                      shutil.copy(p,'dist')
+          assert len(list(pathlib.Path('dist').glob('*.whl')))==2
+          PY
+          (cd dist && sha256sum *.whl *.tar.gz > SHA256SUMS.txt)
+          gh release create "$GITHUB_REF_NAME" dist/* --verify-tag --prerelease --title "CrashMoves $GITHUB_REF_NAME" --notes "DanceFlow diagnostic preview. Use the win_amd64 wheel for native frames. The portable wheel provides Python diagnostics. Tested from $GITHUB_SHA on Windows and Linux."
+          gh release download "$GITHUB_REF_NAME" --dir readback
+          cmp dist/SHA256SUMS.txt readback/SHA256SUMS.txt
+          (cd readback && sha256sum -c SHA256SUMS.txt)
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: verified-distributions
+          path: |
+            dist/*.whl
+            dist/*.tar.gz
+  pypi:
+    needs: publish
+    if: vars.CRASHMOVES_PUBLISH_PYPI == 'true'
+    environment: pypi
+    permissions:
+      contents: read
+      id-token: write
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: verified-distributions
+          path: dist
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086
+        with:
+          attestations: true
+      - run: |
+          python3 - <<'PY'
+          import hashlib,json,os,pathlib,urllib.request
+          tag=os.environ['GITHUB_REF_NAME'][1:]
+          with urllib.request.urlopen('https://pypi.org/pypi/crashmoves/'+tag+'/json',timeout=30) as response:
+              hashes={f['filename']:f['digests']['sha256'] for f in json.load(response)['urls']}
+          for p in pathlib.Path('dist').iterdir():
+              assert hashes[p.name]==hashlib.sha256(p.read_bytes()).hexdigest()
+          PY
