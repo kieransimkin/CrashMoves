@@ -100,12 +100,33 @@ jobs:
       - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086
         with:
           attestations: true
-      - run: |
+      - name: Compare PyPI distributions with the verified wheels and source
+        run: |
           python3 - <<'PY'
-          import hashlib,json,os,pathlib,urllib.request
-          tag=os.environ['GITHUB_REF_NAME'][1:]
-          with urllib.request.urlopen('https://pypi.org/pypi/crashmoves/'+tag+'/json',timeout=30) as response:
-              hashes={f['filename']:f['digests']['sha256'] for f in json.load(response)['urls']}
-          for p in pathlib.Path('dist').iterdir():
-              assert hashes[p.name]==hashlib.sha256(p.read_bytes()).hexdigest()
+          import hashlib, json, os, pathlib, time, urllib.request
+          version = os.environ['GITHUB_REF_NAME'][1:]
+          stem = 'crashmoves-' + version
+          expected = {stem + suffix for suffix in ('.tar.gz', '-py3-none-any.whl', '-py3-none-win_amd64.whl')}
+          # The publisher also writes .publish.attestation sidecars into dist.
+          files = {p.name: hashlib.sha256(p.read_bytes()).hexdigest()
+                   for p in pathlib.Path('dist').iterdir() if p.name.endswith(('.whl', '.tar.gz'))}
+          if files.keys() != expected:
+              raise SystemExit('Unexpected or missing local distribution')
+          request = urllib.request.Request('https://pypi.org/simple/crashmoves/',
+              headers={'Accept': 'application/vnd.pypi.simple.v1+json'})
+          for delay in (0, 3, 6, 12, 24):
+              time.sleep(delay)
+              try:
+                  with urllib.request.urlopen(request, timeout=30) as response:
+                      rows = json.load(response)['files']
+              except OSError:
+                  continue
+              remote = {f['filename']: f['hashes']['sha256'] for f in rows if not f.get('yanked')}
+              if any(remote[name] != files[name] for name in expected & remote.keys()):
+                  raise SystemExit('PyPI distribution hash mismatch')
+              if expected <= remote.keys():
+                  print('Verified all three PyPI distribution hashes')
+                  break
+          else:
+              raise SystemExit('PyPI release incomplete or unavailable')
           PY

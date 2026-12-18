@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "crashmoves"
-version = "0.1.0"
+version = "0.1.1"
 description = "Local Python and Windows x64 crash reports for DanceFlow jobs"
 requires-python = ">=3.11"
 readme = "README.md"
@@ -12,6 +12,12 @@ license = "MIT"
 authors = [{name="Kieran Simkin"}]
 
 [project.urls]
+Homepage = "https://kieransimkin.co.uk/danceflow/"
+"CrashMoves" = "https://kieransimkin.co.uk/danceflow/#crashmoves"
+"Kieran Simkin" = "https://kieransimkin.co.uk/"
+Documentation = "https://github.com/kieransimkin/CrashMoves#readme"
+Changelog = "https://github.com/kieransimkin/CrashMoves/blob/main/CHANGELOG.md"
+Releases = "https://github.com/kieransimkin/CrashMoves/releases"
 Repository = "https://github.com/kieransimkin/CrashMoves"
 Issues = "https://github.com/kieransimkin/CrashMoves/issues"
 

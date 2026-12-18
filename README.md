@@ -2,17 +2,19 @@
 
 When several Python jobs run at once, a Windows error box rarely tells you which job failed. CrashMoves links a job ID and exit code to the Python call stack and, on Windows x64, the DLL frames from the faulting thread.
 
-[DanceFlow](https://github.com/kieransimkin/DanceFlow) · [Release downloads](https://github.com/kieransimkin/CrashMoves/releases) · [How we test](docs/qualification.md) · [Privacy](SECURITY.md)
+[CrashMoves on DanceFlow](https://kieransimkin.co.uk/danceflow/#crashmoves) · [Kieran Simkin](https://kieransimkin.co.uk/) · [DanceFlow source](https://github.com/kieransimkin/DanceFlow) · [Release downloads](https://github.com/kieransimkin/CrashMoves/releases) · [How we test](docs/qualification.md) · [Privacy](SECURITY.md)
 
 ![Diagram showing Python and native frames going to a private report and a separate issue summary](docs/architecture.svg)
 
 ## Try it in a virtual environment
 
-Use Python 3.11 or later. Download the matching wheel and SHA256SUMS.txt from the same release. Check its SHA-256 before installing. The Windows x64 wheel includes the native observer. Use the any wheel for Python-only capture elsewhere.
+Use Python 3.11 or later. Install from [PyPI](https://pypi.org/project/crashmoves/) with `python -m pip install crashmoves`. The Windows x64 wheel includes the native observer. The portable wheel provides Python-only capture elsewhere.
+
+For an offline installation, download the matching wheel and SHA256SUMS.txt from the same GitHub release. Check its SHA-256 before installing.
 
 ```powershell
-Get-FileHash .\crashmoves-0.1.0-py3-none-win_amd64.whl
-python -m pip install .\crashmoves-0.1.0-py3-none-win_amd64.whl
+Get-FileHash .\crashmoves-0.1.1-py3-none-win_amd64.whl
+python -m pip install .\crashmoves-0.1.1-py3-none-win_amd64.whl
 crashmoves run --gpu --agent render --job take-12 .\render.py
 crashmoves groups
 ```
@@ -39,6 +41,6 @@ Reports stay under ~/.crashmoves or a private CRASHMOVES_HOME that you choose. K
 
 ## Build and verify
 
-Use a clean checkout with uv. On Windows install Visual Studio C++ x64 Build Tools and a Windows SDK. Run `uv sync --locked --dev --no-install-project`, then `uv run --no-sync python scripts/verify.py v0.1.0` with a fresh dist directory. The suite builds a source archive and a wheel, installs offline and tests a separate native fixture on Windows. GitHub Actions tests Python 3.11 and 3.14 on Windows and Linux. PyPI publishing requires a configured trusted publisher and CRASHMOVES_PUBLISH_PYPI=true.
+Use a clean checkout with uv. On Windows install Visual Studio C++ x64 Build Tools and a Windows SDK. Run `uv sync --locked --dev --no-install-project`, then `uv run --no-sync python scripts/verify.py v0.1.1` with a fresh dist directory. The suite builds a source archive and a wheel, installs offline and tests a separate native fixture on Windows. GitHub Actions tests Python 3.11 and 3.14 on Windows and Linux. PyPI publishing requires a configured trusted publisher and CRASHMOVES_PUBLISH_PYPI=true.
 
 MIT © 2026 Kieran Simkin
